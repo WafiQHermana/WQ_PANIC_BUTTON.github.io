@@ -208,6 +208,7 @@ app.use((req, res, next) => {
     '/apk/APB-Warga.apk',
     '/api/mobile/perumahan',
     '/api/mobile/login',
+    '/api/mobile/register',
     '/api/mobile/panic',
     '/api/mobile/monitor',
     '/api/mobile/mode',
@@ -556,6 +557,82 @@ app.post('/api/mobile/login', limiter, (req, res) => {
     return res.status(401).json({ ok: false, error: 'Nomor rumah atau PIN tidak terdaftar!' });
   }
   res.json({ ok: true, user: foundUser, ...engine.getLineModeInfo() });
+});
+
+// Pendaftaran Mandiri Warga Baru (Pembeli Rumah Baru -> Simpan ke Cache Lokal + AutoSync Firebase!)
+app.post('/api/mobile/register', limiter, async (req, res) => {
+  const { perumahanKey = 'nung', name = '', houseNumber = '', phoneNumber = '', password = '' } = req.body || {};
+  const key = String(perumahanKey).trim().toLowerCase();
+  const cleanName = String(name).trim();
+  const cleanHouse = String(houseNumber).trim().toUpperCase();
+  const cleanPhone = String(phoneNumber).trim();
+  const cleanPass = String(password).trim();
+
+  if (!key || !cleanName || !cleanHouse || !cleanPhone || !cleanPass) {
+    return res.status(400).json({ ok: false, error: 'Semua kolom pendaftaran wajib diisi.' });
+  }
+  if (cleanPass.length < 3) {
+    return res.status(400).json({ ok: false, error: 'Kata sandi / PIN minimal 3 karakter.' });
+  }
+
+  const st = (dataRouter.store && dataRouter.store.state) || { perumahan: {}, daftar: {} };
+  const h = (st.perumahan && st.perumahan[key]) || {};
+  const users = h.users || {};
+  const perumahanNama = (h.info && h.info.nama) || (st.daftar && st.daftar[key]) || key;
+
+  // Cegah nomor rumah yang sama didaftarkan ulang (menimpa akun warga lama)
+  for (const u of Object.values(users)) {
+    if (u && u.houseNumber && String(u.houseNumber).trim().toUpperCase() === cleanHouse) {
+      return res.status(409).json({
+        ok: false,
+        error: `Nomor rumah ${cleanHouse} sudah terdaftar di Perumahan ${perumahanNama}. Silakan langsung Login.`,
+      });
+    }
+  }
+
+  const uid = 'usr_' + Date.now() + '_' + crypto.randomBytes(2).toString('hex');
+  const newUser = {
+    name: cleanName,
+    houseNumber: cleanHouse,
+    phoneNumber: cleanPhone,
+    password: cleanPass,
+    role: 'user',
+    registeredSelf: true,
+    createdAt: Date.now(),
+  };
+
+  const updates = {};
+  if (!st.daftar || !st.daftar[key]) updates[`daftar_perumahan/${key}`] = perumahanNama;
+  updates[`perumahan/${key}/users/${uid}`] = newUser;
+
+  if (syncEngine) {
+    await syncEngine.mutate(updates, { label: `self_register:${key}:${cleanHouse}` });
+  } else {
+    if (!st.daftar) st.daftar = {};
+    if (!st.daftar[key]) st.daftar[key] = perumahanNama;
+    if (!st.perumahan[key]) st.perumahan[key] = { info: { nama: perumahanNama }, users: {}, monitor: {}, buzzers: {} };
+    if (!st.perumahan[key].users) st.perumahan[key].users = {};
+    st.perumahan[key].users[uid] = newUser;
+    if (dataRouter.store.saveCache) dataRouter.store.saveCache();
+    if (engine.isFirebaseLineEnabled() && monitor.online) {
+      db.ref(`perumahan/${key}/users/${uid}`).set(newUser).catch(() => {});
+    }
+  }
+
+  res.status(201).json({
+    ok: true,
+    id: uid,
+    user: {
+      id: uid,
+      key,
+      perumahanNama,
+      name: newUser.name,
+      houseNumber: newUser.houseNumber,
+      phoneNumber: newUser.phoneNumber,
+      role: 'user',
+    },
+    ...engine.getLineModeInfo(),
+  });
 });
 
 // Riwayat Insiden Lokal (agar aplikasi HP tetap menampilkan riwayat tanpa internet)

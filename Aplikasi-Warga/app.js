@@ -399,8 +399,22 @@ function initGeolocation() {
 //  AUTENTIKASI & MANAJEMEN SESI WARGA (100% OFFLINE-CAPABLE!)
 // =====================================================================
 async function populatePerumahanDropdown() {
-  const select = $("loginPerumahan");
-  if (!select) return;
+  const selects = [$("loginPerumahan"), $("regPerumahan")].filter(Boolean);
+  if (!selects.length) return;
+
+  const fillSelects = (entries) => {
+    selects.forEach((sel) => {
+      const prev = sel.value;
+      sel.innerHTML = "";
+      entries.forEach(({ key, nama }) => {
+        const opt = document.createElement("option");
+        opt.value = key;
+        opt.textContent = `Perumahan ${nama}`;
+        sel.appendChild(opt);
+      });
+      if (prev && Array.from(sel.options).some((o) => o.value === prev)) sel.value = prev;
+    });
+  };
 
   // 1. Utamakan ambil dari Server Lokal Node.js (jalan tanpa internet!)
   try {
@@ -408,13 +422,7 @@ async function populatePerumahanDropdown() {
     if (r.ok) {
       const d = await r.json();
       if (d && Array.isArray(d.items) && d.items.length > 0) {
-        select.innerHTML = "";
-        d.items.forEach(({ key, nama }) => {
-          const opt = document.createElement("option");
-          opt.value = key;
-          opt.textContent = `Perumahan ${nama}`;
-          select.appendChild(opt);
-        });
+        fillSelects(d.items);
         return;
       }
     }
@@ -426,13 +434,7 @@ async function populatePerumahanDropdown() {
     fb.onValue(fb.ref(fbDb, "daftar_perumahan"), (snap) => {
       const data = snap.val();
       if (data) {
-        select.innerHTML = "";
-        Object.entries(data).forEach(([key, nama]) => {
-          const opt = document.createElement("option");
-          opt.value = key;
-          opt.textContent = `Perumahan ${nama}`;
-          select.appendChild(opt);
-        });
+        fillSelects(Object.entries(data).map(([key, nama]) => ({ key, nama })));
       }
     });
   }
@@ -558,6 +560,125 @@ async function handleLoginSubmit(e) {
   } finally {
     submitBtn.disabled = false;
     submitBtn.innerHTML = `<span>MASUK KE SISTEM WARGA</span><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M5 13h11.86l-5.43 5.43 1.42 1.42L21.14 12l-8.29-8.29-1.42 1.42L16.86 11H5v2z"/></svg>`;
+  }
+}
+
+function switchAuthTab(mode) {
+  const isReg = mode === "register";
+  if ($("loginForm")) $("loginForm").style.display = isReg ? "none" : "flex";
+  if ($("registerForm")) $("registerForm").style.display = isReg ? "flex" : "none";
+  if ($("tabBtnLogin")) $("tabBtnLogin").classList.toggle("active", !isReg);
+  if ($("tabBtnRegister")) $("tabBtnRegister").classList.toggle("active", isReg);
+  if ($("loginErrorMsg")) $("loginErrorMsg").style.display = "none";
+  if ($("regErrorMsg")) $("regErrorMsg").style.display = "none";
+}
+
+async function handleRegisterSubmit(e) {
+  e.preventDefault();
+  if ($("loginServerUrl") && $("loginServerUrl").value.trim()) {
+    const nextBase = normalizeServerUrl($("loginServerUrl").value);
+    if (nextBase !== API_BASE) {
+      API_BASE = nextBase;
+      localStorage.setItem("apb_server_url", API_BASE);
+      connectWebSocket(true);
+    }
+  }
+
+  const perumahanKey = $("regPerumahan").value;
+  const name = $("regName").value.trim();
+  const houseNumber = $("regHouse").value.trim().toUpperCase();
+  const phoneNumber = $("regPhone").value.trim();
+  const password = $("regPassword").value.trim();
+  const errorBox = $("regErrorMsg");
+  const submitBtn = $("btnSubmitRegister");
+
+  errorBox.style.display = "none";
+  if (!name || !houseNumber || !phoneNumber || password.length < 3) {
+    errorBox.textContent = "⚠️ Lengkapi semua data pendaftaran (PIN minimal 3 karakter).";
+    errorBox.style.display = "flex";
+    return;
+  }
+
+  submitBtn.disabled = true;
+  submitBtn.innerHTML = `<span>MENDAFTARKAN DATA WARGA...</span>`;
+
+  try {
+    let createdUser = null;
+    let serverErrMsg = "";
+
+    // 1. Daftarkan via Server Lokal Node.js terlebih dahulu (otomatis simpan lokal + AutoSync ke Firebase!)
+    try {
+      const res = await fetch(`${API_BASE}/api/mobile/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ perumahanKey, name, houseNumber, phoneNumber, password }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data && data.ok && data.user) {
+        createdUser = data.user;
+      } else if (data && data.error) {
+        serverErrMsg = data.error;
+        if (res.status === 409 || res.status === 400) {
+          throw new Error(data.error);
+        }
+      }
+    } catch (localErr) {
+      if (serverErrMsg) throw localErr;
+      console.warn("[REGISTER LOKAL] Gagal menghubungi server lokal, mencoba Firebase:", localErr.message);
+    }
+
+    // 2. Cadangan langsung ke Firebase RTDB bila sedang tidak di Wi-Fi lokal
+    if (!createdUser && isFbLineActive()) {
+      const fb = await ensureFirebase();
+      if (fb && fbDb) {
+        const snap = await fb.get(fb.ref(fbDb, `perumahan/${perumahanKey}/users`));
+        const users = snap.val() || {};
+        for (const u of Object.values(users)) {
+          if (u && u.houseNumber && String(u.houseNumber).trim().toUpperCase() === houseNumber) {
+            throw new Error(`Nomor rumah ${houseNumber} sudah terdaftar. Silakan langsung Login.`);
+          }
+        }
+        const uid = "usr_" + Date.now() + "_" + Math.floor(Math.random() * 0xffff).toString(16);
+        const perumahanNama = $("regPerumahan").selectedOptions[0]?.textContent.replace("Perumahan ", "") || perumahanKey;
+        const newUser = {
+          name,
+          houseNumber,
+          phoneNumber,
+          password,
+          role: "user",
+          registeredSelf: true,
+          createdAt: Date.now(),
+        };
+        await fb.set(fb.ref(fbDb, `perumahan/${perumahanKey}/users/${uid}`), newUser);
+        createdUser = { id: uid, key: perumahanKey, perumahanNama, name, houseNumber, phoneNumber, role: "user" };
+      }
+    }
+
+    if (createdUser) {
+      const perumahanNama = createdUser.perumahanNama || $("regPerumahan").selectedOptions[0]?.textContent.replace("Perumahan ", "") || perumahanKey;
+      createdUser.perumahanNama = perumahanNama;
+
+      localStorage.setItem("apb_user_session", JSON.stringify(createdUser));
+      state.session = createdUser;
+      state.perumahanKey = createdUser.key;
+      state.perumahanNama = perumahanNama;
+      state.residentName = createdUser.name;
+      state.houseNumber = createdUser.houseNumber;
+      state.phoneNumber = createdUser.phoneNumber || "";
+
+      vibrate([80, 40, 120]);
+      showToast(`Pendaftaran berhasil! Selamat datang, ${createdUser.name} (${createdUser.houseNumber})`, "success");
+      showMainDashboard();
+    } else {
+      throw new Error(serverErrMsg || "Tidak dapat menghubungi Server Lokal maupun Firebase.");
+    }
+  } catch (err) {
+    errorBox.textContent = `⚠️ ${err.message}`;
+    errorBox.style.display = "flex";
+    vibrate([200]);
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.innerHTML = `<span>DAFTAR & MASUK SEKARANG</span><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>`;
   }
 }
 
@@ -814,6 +935,9 @@ function setupPanicButtonEvents() {
 // =====================================================================
 function setupControls() {
   $("loginForm").addEventListener("submit", handleLoginSubmit);
+  if ($("registerForm")) $("registerForm").addEventListener("submit", handleRegisterSubmit);
+  if ($("tabBtnLogin")) $("tabBtnLogin").addEventListener("click", () => switchAuthTab("login"));
+  if ($("tabBtnRegister")) $("tabBtnRegister").addEventListener("click", () => switchAuthTab("register"));
 
   if ($("loginServerUrl")) {
     $("loginServerUrl").addEventListener("change", () => {

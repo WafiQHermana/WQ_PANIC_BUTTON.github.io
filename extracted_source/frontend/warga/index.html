@@ -32,12 +32,18 @@
         <p class="login-subtitle">Sistem Keamanan & Tombol Panik Warga</p>
       </div>
 
+      <!-- Tab Masuk / Daftar Warga Baru -->
+      <div class="auth-tabs" role="tablist">
+        <button type="button" class="auth-tab active" id="tabBtnLogin">🔐 Masuk</button>
+        <button type="button" class="auth-tab" id="tabBtnRegister">🏡 Daftar Warga Baru</button>
+      </div>
+
       <form id="loginForm" class="login-form">
         <div class="form-group">
           <label for="loginServerUrl">SERVER LOKAL (TANPA INTERNET / LAN)</label>
           <div class="input-wrap">
             <span class="input-icon">📡</span>
-            <input type="text" class="cyber-input-field" id="loginServerUrl" placeholder="Contoh: http://10.173.144.177:12212">
+            <input type="text" class="cyber-input-field" id="loginServerUrl" placeholder="Contoh: http://192.168.30.10:12212">
           </div>
         </div>
 
@@ -46,6 +52,7 @@
           <div class="input-wrap">
             <span class="input-icon">🏘️</span>
             <select class="cyber-input-field" id="loginPerumahan" required>
+              <option value="nung">Perumahan Nung</option>
               <option value="malang">Perumahan Malang</option>
               <option value="pasuruan">Perumahan Pasuruan</option>
             </select>
@@ -56,7 +63,7 @@
           <label for="loginId">NOMOR RUMAH / NO. WHATSAPP</label>
           <div class="input-wrap">
             <span class="input-icon">🏠</span>
-            <input type="text" class="cyber-input-field" id="loginId" placeholder="Contoh: A-12 atau 081234567890" required autocomplete="username">
+            <input type="text" class="cyber-input-field" id="loginId" placeholder="Contoh: A-01 atau 081234567890" required autocomplete="username">
           </div>
         </div>
 
@@ -78,13 +85,67 @@
         </button>
       </form>
 
+      <!-- Form Pendaftaran Mandiri Pembeli Rumah Baru -->
+      <form id="registerForm" class="login-form" style="display: none;">
+        <div class="form-group">
+          <label for="regPerumahan">PILIH LINGKUNGAN PERUMAHAN</label>
+          <div class="input-wrap">
+            <span class="input-icon">🏘️</span>
+            <select class="cyber-input-field" id="regPerumahan" required>
+              <option value="nung">Perumahan Nung</option>
+              <option value="malang">Perumahan Malang</option>
+              <option value="pasuruan">Perumahan Pasuruan</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="regName">NAMA LENGKAP PEMILIK RUMAH</label>
+          <div class="input-wrap">
+            <span class="input-icon">👤</span>
+            <input type="text" class="cyber-input-field" id="regName" placeholder="Contoh: Budi Santoso" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="regHouse">NOMOR RUMAH / BLOK</label>
+          <div class="input-wrap">
+            <span class="input-icon">🏠</span>
+            <input type="text" class="cyber-input-field" id="regHouse" placeholder="Contoh: B-05" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="regPhone">NOMOR WHATSAPP AKTIF</label>
+          <div class="input-wrap">
+            <span class="input-icon">📱</span>
+            <input type="tel" class="cyber-input-field" id="regPhone" placeholder="Contoh: 081234567890" required>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="regPassword">BUAT KATA SANDI / PIN (MIN. 3 KARAKTER)</label>
+          <div class="input-wrap">
+            <span class="input-icon">🔒</span>
+            <input type="password" class="cyber-input-field" id="regPassword" placeholder="Buat PIN / Kata Sandi Anda" minlength="3" required autocomplete="new-password">
+          </div>
+        </div>
+
+        <div class="login-alert" id="regErrorMsg" style="display: none;"></div>
+
+        <button type="submit" class="btn-cyber-primary" id="btnSubmitRegister">
+          <span>DAFTAR & MASUK SEKARANG</span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+        </button>
+      </form>
+
       <div class="login-footer">
         <div class="demo-box">
           <div class="demo-title">💡 AKUN UJI COBA DEFAULT:</div>
           <div>Rumah: <b>A-12</b> &nbsp;|&nbsp; PIN: <b>123</b></div>
         </div>
         <p class="login-note">
-          Akun warga dibuat dan didaftarkan oleh Petugas Satpam / Pengurus RT melalui <b>Aplikasi Admin</b>.
+          Pembeli rumah baru? Klik tab <b>Daftar Warga Baru</b> di atas untuk mendaftarkan data rumah Anda secara mandiri ke database perumahan.
         </p>
       </div>
     </div>

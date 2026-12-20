@@ -1204,3 +1204,38 @@ input:checked + .switch-rail:before {
   border-color: var(--red-neon);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6), 0 0 15px var(--red-glow);
 }
+
+/* ==========================================================
+   AUTH TABS (MASUK / DAFTAR WARGA BARU)
+   ========================================================== */
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 5px;
+  margin-bottom: 18px;
+  border-radius: 12px;
+  background: rgba(7, 11, 20, 0.72);
+  border: 1px solid var(--border-subtle);
+}
+.auth-tab {
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.auth-tab:hover {
+  color: var(--text-bright);
+  background: rgba(255, 255, 255, 0.04);
+}
+.auth-tab.active {
+  color: #ffffff;
+  background: linear-gradient(135deg, var(--blue-core), var(--role-accent));
+  border-color: rgba(103, 232, 249, 0.35);
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+}
