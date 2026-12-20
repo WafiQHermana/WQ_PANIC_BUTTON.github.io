@@ -1,13 +1,13 @@
 /* =====================================================================
-   APB Mobile - Futuristic Cyber-Tactical Emergency Command System
-   Ultra-Modern Responsive Design for Handphone & Android APK
+   APB Mobile — Unified Design System (Aplikasi Gabungan)
+   Base: Deep Tactical Navy (#070b14) | Primary: Royal Blue (#2563eb)
    ===================================================================== */
 :root {
-  --bg-dark: #060913;
-  --bg-card: rgba(13, 20, 36, 0.78);
-  --bg-card-glow: rgba(23, 33, 58, 0.9);
-  --border-neon: rgba(59, 130, 246, 0.25);
-  --border-subtle: rgba(255, 255, 255, 0.08);
+  --bg-dark: #070b14;
+  --bg-card: rgba(14, 21, 38, 0.86);
+  --bg-card-glow: rgba(19, 29, 52, 0.92);
+  --border-neon: rgba(37, 99, 235, 0.35);
+  --border-subtle: rgba(148, 163, 184, 0.14);
 
   --red-core: #ef4444;
   --red-neon: #ff2a2a;
@@ -15,12 +15,12 @@
   --red-bg: rgba(239, 68, 68, 0.15);
 
   --amber-core: #f59e0b;
-  --amber-neon: #ffb703;
+  --amber-neon: #fbbf24;
   --amber-glow: rgba(245, 158, 11, 0.55);
 
-  --blue-core: #3b82f6;
+  --blue-core: #2563eb;
   --blue-neon: #60a5fa;
-  --blue-glow: rgba(59, 130, 246, 0.45);
+  --blue-glow: rgba(37, 99, 235, 0.45);
 
   --green-core: #10b981;
   --green-neon: #34d399;

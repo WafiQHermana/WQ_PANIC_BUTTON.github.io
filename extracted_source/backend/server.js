@@ -48,8 +48,9 @@ const splitEnv = (v) =>
 
 const ADMIN_EMAILS = splitEnv(process.env.ADMIN_EMAILS).map((e) => e.toLowerCase());
 const ALLOWED_ORIGINS = splitEnv(process.env.ALLOWED_ORIGINS);
-const DEFAULT_TRUSTED = '127.0.0.1/32,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16';
+const DEFAULT_TRUSTED = '127.0.0.1/32,::1/128,172.16.0.0/12,192.168.0.0/16';
 const TRUSTED_CIDRS = splitEnv(process.env.TRUSTED_CIDRS || DEFAULT_TRUSTED);
+const WARGA_ONLY_CIDRS = splitEnv(process.env.WARGA_ONLY_CIDRS || '10.10.0.0/16');
 const BLOCKED_CIDRS = splitEnv(process.env.BLOCKED_CIDRS || '');
 
 function parseServiceAccount(raw) {
@@ -132,29 +133,37 @@ app.use((req, res, next) => {
 });
 
 function getLanIps() {
+  const configuredHost = String(process.env.SERVER_HOST || '').trim();
   const ips = [];
   const nets = os.networkInterfaces();
   for (const [ifName, list] of Object.entries(nets)) {
     const isVirtual = /vmware|virtualbox|vbox|vethernet|wsl|docker|hyper-v|loopback/i.test(ifName);
     for (const iface of list || []) {
       if (iface.family === 'IPv4' && !iface.internal) {
-        ips.push({ ip: iface.address, iface: ifName, preferred: !isVirtual && !iface.address.startsWith('192.168.56.') });
+        const isExactConfigured = Boolean(configuredHost && iface.address === configuredHost);
+        const isAdminVlan = iface.address.startsWith('192.168.30.');
+        const score = isExactConfigured ? 3 : isAdminVlan ? 2 : (!isVirtual && !iface.address.startsWith('192.168.56.')) ? 1 : 0;
+        ips.push({ ip: iface.address, iface: ifName, score });
       }
     }
   }
-  ips.sort((a, b) => Number(b.preferred) - Number(a.preferred));
+  ips.sort((a, b) => b.score - a.score);
   return ips.map((x) => x.ip);
+}
+
+function isWargaOnlyVlan(rawAddr) {
+  return Boolean(WARGA_ONLY_CIDRS.length && inAny(rawAddr, WARGA_ONLY_CIDRS));
 }
 
 function isLocalTrusted(req) {
   const viaProxy = req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'];
   if (viaProxy) return false;
+  if (isWargaOnlyVlan(req.socket.remoteAddress)) return false; // VLAN 10 Warga (10.10.x.x) DILARANG akses admin/monitoring!
   const ip = normalizeIp(req.socket.remoteAddress);
   if (ip === '127.0.0.1' || ip === '::1') return true;
   if (/^(fe80:|fc00:|fd[0-9a-f]{2}:)/i.test(ip)) return true; // IPv6 Link-Local / ULA di Wi-Fi lokal
   if (inAny(req.socket.remoteAddress, TRUSTED_CIDRS)) return true;
-  // Bila tidak melalui reverse proxy publik, koneksi socket langsung di LAN dipercaya lokal
-  return true;
+  return false;
 }
 
 function isAllowedOrigin(origin, req) {
@@ -186,6 +195,41 @@ app.use(
   })
 );
 app.use(express.json({ limit: '50kb' }));
+
+// ---------- Proteksi VLAN 10 Warga (10.10.x.x): DILARANG akses Website Monitoring Admin/Satpam ----------
+// Warga dari 10.10.x.x HANYA diizinkan mengakses jalur Panic/Aplikasi Warga (/warga, /api/mobile/panic, dll).
+app.use((req, res, next) => {
+  if (!isWargaOnlyVlan(req.socket.remoteAddress)) return next();
+
+  const p = req.path || '/';
+  const allowedWargaPaths = [
+    '/health',
+    '/warga',
+    '/apk/APB-Warga.apk',
+    '/api/mobile/perumahan',
+    '/api/mobile/login',
+    '/api/mobile/panic',
+    '/api/mobile/monitor',
+    '/api/mobile/mode',
+    '/api/mode',
+  ];
+  const isAllowed = allowedWargaPaths.some((prefix) => p === prefix || p.startsWith(prefix + '/'));
+  if (isAllowed) return next();
+
+  const clientIp = normalizeIp(req.socket.remoteAddress);
+  if (p.startsWith('/api/')) {
+    return res.status(403).json({
+      ok: false,
+      error: `Akses ditolak (VLAN 10 Warga - ${clientIp}). Jaringan Warga tidak diizinkan mengakses Website Monitoring Admin/Satpam.`,
+    });
+  }
+  return res
+    .status(403)
+    .type('html')
+    .send(
+      `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>403 · Akses Ditolak (VLAN Warga)</title></head><body style="font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:24px"><div style="max-width:480px;background:#1e293b;border:1px solid #ef4444;border-radius:14px;padding:28px;text-align:center"><h1 style="margin:0 0 10px;color:#f87171;font-size:22px">403 · Akses Website Monitoring Ditolak</h1><p style="color:#cbd5e1;line-height:1.6;margin:0 0 16px">Perangkat Anda terhubung di jaringan <b>VLAN 10 Warga (<code>${clientIp}</code>)</b>.<br>Halaman Website Monitoring hanya dapat diakses dari jaringan <b>Kantor Admin (192.168.30.x)</b> atau <b>Pos Satpam (172.16.20.x)</b>.</p><a href="/warga/" style="display:inline-block;background:#2563eb;color:#fff;text-decoration:none;padding:10px 18px;border-radius:8px;font-weight:600">Buka Aplikasi Panic Button Warga</a></div></body></html>`
+    );
+});
 
 // ---------- Static Hosting: Website Dashboard, HP Warga, HP Satpam, HP Gabungan ----------
 const FRONTEND_DIR = path.join(__dirname, '..', 'frontend');
@@ -761,6 +805,7 @@ wsHub = createWsHub({
   getCombinedActiveAlarms,
   onSecurityMode: broadcastSecurityMode,
   getSyncEngine: () => syncEngine,
+  isWargaOnlyIp: isWargaOnlyVlan,
   port: PORT,
 });
 

@@ -50,8 +50,8 @@ WiFiCredential daftarWiFi[] = {
 };
 const int JUMLAH_WIFI = sizeof(daftarWiFi) / sizeof(daftarWiFi[0]);
 
-// 1. Konfigurasi WebSocket Lokal (Unified Server Port 12212 + Auto-Discovery UDP Tanpa Internet!)
-const char*    WS_HOST_DEFAULT = "192.168.20.195"; // Otomatis diperbarui lewat UDP Broadcast APB_DISCOVER!
+// 1. Konfigurasi WebSocket Lokal (Unified Server Port 12212 + Auto-Discovery UDP Lintas VLAN!)
+const char*    WS_HOST_DEFAULT = "192.168.30.10";  // IP Statis Server APB (Kantor Admin MikroTik 1)
 const uint16_t WS_PORT         = 12212;
 const char*    WS_PATH         = "/node";
 const char*    NODE_ID         = "pos-satpam";
@@ -81,7 +81,7 @@ const int PIN_RELAY       = 26;
 const int PIN_LED         = 2;
 const int PIN_BTN_SELESAI = 27; // Push Button fisik "Selesai" (ke GND, INPUT_PULLUP, Aktif LOW)
 
-const bool RELAY_AKTIF_HIGH = true;
+const bool RELAY_AKTIF_HIGH = false; // Relay biru Songle (LED merah + hijau) adalah Active-LOW!
 const bool BUZZER_PASIF     = true;
 const bool BUZZER_AKTIF_LOW = false;
 const int  NADA_PASIF       = 2500;
@@ -182,7 +182,18 @@ void syncFromApi();
 
 // ------------------------- KONTROL OUTPUT -------------------------
 void relay(bool on) {
-  digitalWrite(PIN_RELAY, (on == RELAY_AKTIF_HIGH) ? HIGH : LOW);
+  if (RELAY_AKTIF_HIGH) {
+    pinMode(PIN_RELAY, OUTPUT);
+    digitalWrite(PIN_RELAY, on ? HIGH : LOW);
+  } else {
+    // Mode Active-LOW Open-Drain: khusus ESP32 (3.3V) ke Relay 5V agar mati 100% saat OFF!
+    if (on) {
+      pinMode(PIN_RELAY, OUTPUT);
+      digitalWrite(PIN_RELAY, LOW);
+    } else {
+      pinMode(PIN_RELAY, INPUT); // High-Z: berhenti menarik arus, transistor PNP 5V langsung mati total
+    }
+  }
 }
 
 void buzzerInit() {
@@ -337,13 +348,21 @@ void cariServerLokalUdp() {
   udpDiscover.print("APB_DISCOVER");
   udpDiscover.endPacket();
 
-  // Juga kirim ke broadcast subnet lokal (mis. 10.173.144.255 / 192.168.x.255)
+  // Juga kirim ke broadcast subnet lokal (mis. 172.16.20.255 / 192.168.30.255)
   IPAddress bcast = WiFi.localIP();
   IPAddress mask  = WiFi.subnetMask();
   for (int i = 0; i < 4; i++) bcast[i] = (bcast[i] & mask[i]) | (~mask[i] & 0xFF);
   udpDiscover.beginPacket(bcast, WS_PORT);
   udpDiscover.print("APB_DISCOVER");
   udpDiscover.endPacket();
+
+  // Kirim juga Unicast langsung ke IP Server Kantor Admin (192.168.30.10) agar tembus lintas VLAN!
+  IPAddress serverVlanIp;
+  if (serverVlanIp.fromString(WS_HOST_DEFAULT)) {
+    udpDiscover.beginPacket(serverVlanIp, WS_PORT);
+    udpDiscover.print("APB_DISCOVER");
+    udpDiscover.endPacket();
+  }
 }
 
 void cekBalasanUdp() {

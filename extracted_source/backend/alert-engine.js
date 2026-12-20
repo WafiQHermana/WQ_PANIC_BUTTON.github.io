@@ -349,16 +349,20 @@ class AlertEngine {
 
   // ---------- Trigger Peringatan (Idempoten dengan Kode Unik eventId) ----------
   async trigger(key, ev = {}) {
-    const via = ev.via || 'websocket';
+    let via = ev.via || 'websocket';
 
-    // Penegakan Mode Jalur (Line Mode Gate) untuk input eksternal non-dashboard
+    // Penegakan Mode Jalur (Line Mode Gate):
+    // - Jika mode "websocket" (lokal murni): abaikan input dari Firebase Cloud.
+    // - Jika mode "firebase": input tombol panik/sensor dari perangkat lokal (ESP32/HP)
+    //   TIDAK ditolak, melainkan langsung dijembatani (bridge) & ditulis ke Line 1 (Firebase RTDB)
+    //   agar distribusi alarm berjalan penuh melalui Firebase!
     if (via === 'firebase' && !this.isFirebaseLineEnabled()) {
       console.log(`[LINE-MODE] Input Firebase ditolak karena mode aktif adalah: ${this.lineMode.toUpperCase()}`);
       return { ok: false, blockedByLineMode: true, lineMode: this.lineMode, error: 'Jalur Firebase sedang dinonaktifkan.' };
     }
     if ((via === 'websocket' || via === 'http-fallback') && !this.isWebsocketLineEnabled()) {
-      console.log(`[LINE-MODE] Input WebSocket/Lokal ditolak karena mode aktif adalah: ${this.lineMode.toUpperCase()}`);
-      return { ok: false, blockedByLineMode: true, lineMode: this.lineMode, error: 'Jalur WebSocket lokal sedang dinonaktifkan.' };
+      console.log(`[LINE-MODE] Mode FIREBASE aktif: input ${ev.source || via} diterima & langsung diteruskan ke Line 1 (Firebase RTDB).`);
+      via = 'firebase-bridge';
     }
 
     const eventId = sanitizeEventId(ev.eventId) || generateEventId('APB');
@@ -514,13 +518,14 @@ class AlertEngine {
 
   // ---------- Reset / Matikan Alarm (Idempoten dengan actionId) ----------
   async finish(key, by = 'Satpam', opts = {}) {
-    const via = opts.via || 'websocket';
+    let via = opts.via || 'websocket';
 
     if (via === 'firebase' && !this.isFirebaseLineEnabled()) {
       return { ok: false, blockedByLineMode: true, lineMode: this.lineMode, error: 'Jalur Firebase sedang dinonaktifkan.' };
     }
     if ((via === 'websocket' || via === 'http-fallback') && !this.isWebsocketLineEnabled()) {
-      return { ok: false, blockedByLineMode: true, lineMode: this.lineMode, error: 'Jalur WebSocket lokal sedang dinonaktifkan.' };
+      console.log(`[LINE-MODE] Mode FIREBASE aktif: sinyal selesai dari ${by} diteruskan ke Line 1 (Firebase RTDB).`);
+      via = 'firebase-bridge';
     }
 
     const actionId = sanitizeEventId(opts.actionId) || generateEventId('FIN');

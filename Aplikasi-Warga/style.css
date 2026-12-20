@@ -1,13 +1,18 @@
 /* =====================================================================
-   APB Warga - Ultra-Modern Glassmorphic Panic Interface
-   Deep Space Crimson & Electric Cyan Theme with Custom Modals
+   APB Warga — Unified Design System (Aplikasi Warga / VLAN 10)
+   Base: Deep Tactical Navy (#070b14) | Primary: Royal Blue (#2563eb)
+   Role Accent (Warga): Safe-Home Cyan/Teal (#06b6d4)
    ===================================================================== */
 :root {
-  --bg-dark: #070a14;
-  --bg-card: rgba(14, 20, 38, 0.75);
-  --bg-card-hover: rgba(20, 28, 52, 0.85);
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-highlight: rgba(255, 255, 255, 0.14);
+  --bg-dark: #070b14;
+  --bg-card: rgba(14, 21, 38, 0.86);
+  --bg-card-hover: rgba(19, 29, 52, 0.92);
+  --border-subtle: rgba(148, 163, 184, 0.14);
+  --border-highlight: rgba(6, 182, 212, 0.32);
+
+  --role-accent: #06b6d4;
+  --role-accent-glow: rgba(6, 182, 212, 0.45);
+  --role-accent-bg: rgba(6, 182, 212, 0.14);
 
   --red-core: #ef4444;
   --red-neon: #ff3b3b;
@@ -18,17 +23,17 @@
   --amber-neon: #fbbf24;
   --amber-glow: rgba(245, 158, 11, 0.55);
 
-  --blue-core: #3b82f6;
+  --blue-core: #2563eb;
   --blue-neon: #60a5fa;
-  --blue-glow: rgba(59, 130, 246, 0.45);
-  --blue-bg: rgba(59, 130, 246, 0.14);
+  --blue-glow: rgba(37, 99, 235, 0.45);
+  --blue-bg: rgba(37, 99, 235, 0.16);
 
   --green-core: #10b981;
   --green-neon: #34d399;
   --green-glow: rgba(16, 185, 129, 0.45);
 
   --text-pure: #ffffff;
-  --text-bright: #f8fafc;
+  --text-bright: #f1f5f9;
   --text-muted: #94a3b8;
   --text-dim: #64748b;
 
@@ -77,7 +82,7 @@ body {
   top: -80px;
   left: 50%;
   transform: translateX(-50%);
-  background: radial-gradient(circle, rgba(239, 68, 68, 0.18) 0%, transparent 70%);
+  background: radial-gradient(circle, rgba(6, 182, 212, 0.2) 0%, transparent 70%);
 }
 
 .glow-bottom-warga {
@@ -85,7 +90,7 @@ body {
   height: 360px;
   bottom: -100px;
   right: -50px;
-  background: radial-gradient(circle, rgba(59, 130, 246, 0.14) 0%, transparent 70%);
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.18) 0%, transparent 70%);
 }
 
 .cyber-grid {

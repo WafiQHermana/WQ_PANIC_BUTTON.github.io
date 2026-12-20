@@ -31,13 +31,12 @@ struct WiFiCredential {
 };
 
 WiFiCredential daftarWiFi[] = {
-  { "WIFI_POS_SATPAM",        "PasswordAPB123" },
   { "WIFI_WARGA_APB",         "PasswordAPB123" },
   { "Robot Rakitan Lantai 1", "11223345" }
 };
 const int JUMLAH_WIFI = sizeof(daftarWiFi) / sizeof(daftarWiFi[0]);
 
-const char*    WS_HOST_DEFAULT = "192.168.20.195"; // Otomatis diperbarui lewat UDP APB_DISCOVER
+const char*    WS_HOST_DEFAULT = "192.168.30.10";  // IP Statis Server APB (Kantor Admin MikroTik 1)
 const uint16_t WS_PORT         = 12212;
 const char*    WS_PATH         = "/node";
 
@@ -113,6 +112,14 @@ void cariServerLokalUdp() {
   udpDiscover.beginPacket(bcast, WS_PORT);
   udpDiscover.print("APB_DISCOVER");
   udpDiscover.endPacket();
+
+  // Kirim juga Unicast langsung ke IP Server Kantor Admin (192.168.30.10) agar tembus lintas VLAN!
+  IPAddress serverVlanIp;
+  if (serverVlanIp.fromString(WS_HOST_DEFAULT)) {
+    udpDiscover.beginPacket(serverVlanIp, WS_PORT);
+    udpDiscover.print("APB_DISCOVER");
+    udpDiscover.endPacket();
+  }
 }
 
 void cekBalasanUdp() {

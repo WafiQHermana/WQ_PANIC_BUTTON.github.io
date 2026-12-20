@@ -33,7 +33,7 @@ function isEsp32WargaMeta(meta) {
   return false;
 }
 
-function createWsHub({ server, engine, getCombinedActiveAlarms, onSecurityMode, getSyncEngine, port = 12212 }) {
+function createWsHub({ server, engine, getCombinedActiveAlarms, onSecurityMode, getSyncEngine, isWargaOnlyIp, port = 12212 }) {
   const wss = new WebSocketServer({ noServer: true });
   const clients = new Map();             // ws -> meta
   const monitoredWargaNodes = new Map(); // nodeKey ("key/id") -> watchdog record
@@ -50,6 +50,8 @@ function createWsHub({ server, engine, getCombinedActiveAlarms, onSecurityMode, 
     if (pathname === '/ws' || pathname === '/node') {
       wss.handleUpgrade(req, socket, head, (ws) => {
         ws._endpoint = pathname;
+        ws._remoteAddress = req.socket && req.socket.remoteAddress ? req.socket.remoteAddress : '';
+        ws._fromWargaVlan = Boolean(isWargaOnlyIp && isWargaOnlyIp(ws._remoteAddress));
         wss.emit('connection', ws, req);
       });
     } else {
@@ -381,7 +383,16 @@ function createWsHub({ server, engine, getCombinedActiveAlarms, onSecurityMode, 
       // 3. Handshake Identitas Klien / Perangkat IoT (Warga, Satpam, Dashboard, ESP32 Warga, ESP32 Pos)
       if (msg.type === 'hello') {
         if (msg.id) meta.id = String(msg.id).slice(0, 64);
-        if (msg.role) meta.role = String(msg.role).slice(0, 32);
+        if (msg.role) {
+          let reqRole = String(msg.role).slice(0, 32);
+          // Klien dari VLAN 10 Warga (10.10.x.x) tidak boleh menyamar menjadi dashboard/satpam/pos
+          if (ws._fromWargaVlan && ['dashboard', 'satpam', 'pos', 'esp32-pos'].includes(reqRole.toLowerCase())) {
+            sendJson(ws, { type: 'error', error: 'Akses monitoring/satpam ditolak untuk jaringan VLAN 10 Warga.' });
+            try { ws.close(1008, 'VLAN Warga dilarang akses monitoring'); } catch (e) {}
+            return;
+          }
+          meta.role = reqRole;
+        }
         if (msg.key) meta.key = String(msg.key).slice(0, 64);
         if (msg.house) meta.house = String(msg.house).slice(0, 32);
         if (msg.name) meta.name = String(msg.name).slice(0, 80);
@@ -506,6 +517,10 @@ function createWsHub({ server, engine, getCombinedActiveAlarms, onSecurityMode, 
 
       // 7. LINE 2 INPUT: Selesai / Matikan Alarm dari Satpam / Admin
       if (msg.type === 'finish') {
+        if (ws._fromWargaVlan) {
+          sendJson(ws, { type: 'ack', action: 'finish', ok: false, error: 'VLAN Warga tidak berhak mematikan alarm.' });
+          return;
+        }
         const key = String(msg.key || meta.key || '').trim();
         if (!key) return;
         const res = await engine.finish(key, msg.by || 'Satpam (WebSocket)', {
@@ -516,12 +531,8 @@ function createWsHub({ server, engine, getCombinedActiveAlarms, onSecurityMode, 
         return;
       }
 
-      // 8. Ubah Mode Keamanan Rumah (ARMED / DISARMED)
+      // 8. Ubah Mode Keamanan Rumah (ARMED / DISARMED) — tetap diteruskan ke Firebase walau mode=firebase
       if (msg.type === 'mode') {
-        if (!engine.isWebsocketLineEnabled()) {
-          sendJson(ws, { type: 'ack', action: 'mode', ok: false, blockedByLineMode: true, lineMode: engine.lineMode });
-          return;
-        }
         const key = String(msg.key || meta.key || '').trim();
         const house = String(msg.house || meta.house || '').trim();
         const mode = String(msg.mode || '').toUpperCase();
