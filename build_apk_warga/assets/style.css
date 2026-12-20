@@ -1,13 +1,18 @@
 /* =====================================================================
-   APB Warga - Ultra-Modern Glassmorphic Panic Interface
-   Deep Space Crimson & Electric Cyan Theme with Custom Modals
+   APB Warga — Unified Design System (Aplikasi Warga / VLAN 10)
+   Base: Deep Tactical Navy (#070b14) | Primary: Royal Blue (#2563eb)
+   Role Accent (Warga): Safe-Home Cyan/Teal (#06b6d4)
    ===================================================================== */
 :root {
-  --bg-dark: #070a14;
-  --bg-card: rgba(14, 20, 38, 0.75);
-  --bg-card-hover: rgba(20, 28, 52, 0.85);
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-highlight: rgba(255, 255, 255, 0.14);
+  --bg-dark: #070b14;
+  --bg-card: rgba(14, 21, 38, 0.86);
+  --bg-card-hover: rgba(19, 29, 52, 0.92);
+  --border-subtle: rgba(148, 163, 184, 0.14);
+  --border-highlight: rgba(6, 182, 212, 0.32);
+
+  --role-accent: #06b6d4;
+  --role-accent-glow: rgba(6, 182, 212, 0.45);
+  --role-accent-bg: rgba(6, 182, 212, 0.14);
 
   --red-core: #ef4444;
   --red-neon: #ff3b3b;
@@ -18,17 +23,17 @@
   --amber-neon: #fbbf24;
   --amber-glow: rgba(245, 158, 11, 0.55);
 
-  --blue-core: #3b82f6;
+  --blue-core: #2563eb;
   --blue-neon: #60a5fa;
-  --blue-glow: rgba(59, 130, 246, 0.45);
-  --blue-bg: rgba(59, 130, 246, 0.14);
+  --blue-glow: rgba(37, 99, 235, 0.45);
+  --blue-bg: rgba(37, 99, 235, 0.16);
 
   --green-core: #10b981;
   --green-neon: #34d399;
   --green-glow: rgba(16, 185, 129, 0.45);
 
   --text-pure: #ffffff;
-  --text-bright: #f8fafc;
+  --text-bright: #f1f5f9;
   --text-muted: #94a3b8;
   --text-dim: #64748b;
 
@@ -77,7 +82,7 @@ body {
   top: -80px;
   left: 50%;
   transform: translateX(-50%);
-  background: radial-gradient(circle, rgba(239, 68, 68, 0.18) 0%, transparent 70%);
+  background: radial-gradient(circle, rgba(6, 182, 212, 0.2) 0%, transparent 70%);
 }
 
 .glow-bottom-warga {
@@ -85,7 +90,7 @@ body {
   height: 360px;
   bottom: -100px;
   right: -50px;
-  background: radial-gradient(circle, rgba(59, 130, 246, 0.14) 0%, transparent 70%);
+  background: radial-gradient(circle, rgba(37, 99, 235, 0.18) 0%, transparent 70%);
 }
 
 .cyber-grid {
@@ -410,6 +415,7 @@ select.cyber-input-field option {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   padding: 14px 16px;
   background: var(--bg-card);
   backdrop-filter: blur(28px);
@@ -422,11 +428,14 @@ select.cyber-input-field option {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
+  flex: 1;
 }
 
 .avatar-hud {
   width: 46px;
   height: 46px;
+  flex-shrink: 0;
   border-radius: 16px;
   background: linear-gradient(135deg, #1e293b, #334155);
   border: 1px solid var(--blue-neon);
@@ -438,25 +447,41 @@ select.cyber-input-field option {
   color: var(--blue-neon);
 }
 
+.resident-info {
+  min-width: 0;
+  flex: 1;
+}
+
 .resident-info h2 {
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 800;
   color: var(--text-pure);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .resident-info p {
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .role-tag.user {
-  background: rgba(59, 130, 246, 0.16);
-  border: 1px solid var(--blue-core);
-  color: #93c5fd;
-  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  background: rgba(6, 182, 212, 0.16);
+  border: 1px solid var(--role-accent, var(--blue-core));
+  color: #67e8f9;
+  font-size: 10px;
   font-weight: 800;
-  padding: 6px 12px;
-  border-radius: 20px;
+  padding: 5px 10px;
+  border-radius: 999px;
 }
 
 /* ==========================================================
@@ -1198,4 +1223,39 @@ input:checked + .switch-rail:before {
 .cyber-toast.error {
   border-color: var(--red-neon);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6), 0 0 15px var(--red-glow);
+}
+
+/* ==========================================================
+   AUTH TABS (MASUK / DAFTAR WARGA BARU)
+   ========================================================== */
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 5px;
+  margin-bottom: 18px;
+  border-radius: 12px;
+  background: rgba(7, 11, 20, 0.72);
+  border: 1px solid var(--border-subtle);
+}
+.auth-tab {
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.auth-tab:hover {
+  color: var(--text-bright);
+  background: rgba(255, 255, 255, 0.04);
+}
+.auth-tab.active {
+  color: #ffffff;
+  background: linear-gradient(135deg, var(--blue-core), var(--role-accent));
+  border-color: rgba(103, 232, 249, 0.35);
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
 }

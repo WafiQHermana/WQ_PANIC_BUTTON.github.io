@@ -415,6 +415,7 @@ select.cyber-input-field option {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   padding: 14px 16px;
   background: var(--bg-card);
   backdrop-filter: blur(28px);
@@ -427,11 +428,14 @@ select.cyber-input-field option {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
+  flex: 1;
 }
 
 .avatar-hud {
   width: 46px;
   height: 46px;
+  flex-shrink: 0;
   border-radius: 16px;
   background: linear-gradient(135deg, #1e293b, #334155);
   border: 1px solid var(--blue-neon);
@@ -443,25 +447,41 @@ select.cyber-input-field option {
   color: var(--blue-neon);
 }
 
+.resident-info {
+  min-width: 0;
+  flex: 1;
+}
+
 .resident-info h2 {
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 800;
   color: var(--text-pure);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .resident-info p {
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .role-tag.user {
-  background: rgba(59, 130, 246, 0.16);
-  border: 1px solid var(--blue-core);
-  color: #93c5fd;
-  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  background: rgba(6, 182, 212, 0.16);
+  border: 1px solid var(--role-accent, var(--blue-core));
+  color: #67e8f9;
+  font-size: 10px;
   font-weight: 800;
-  padding: 6px 12px;
-  border-radius: 20px;
+  padding: 5px 10px;
+  border-radius: 999px;
 }
 
 /* ==========================================================

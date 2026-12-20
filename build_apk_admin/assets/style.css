@@ -1,36 +1,38 @@
 /* =====================================================================
-   APB Admin & Satpam - Ultra-Modern Glassmorphic Command Interface
-   High-Contrast Gold & Tactical Obsidian Theme with Custom Modals
+   APB Pos Satpam — Unified Design System (Aplikasi Satpam / VLAN 20)
+   Base: Deep Tactical Navy (#070b14) | Primary: Royal Blue (#2563eb)
+   Role Accent (Satpam): Tactical Amber/Gold (#f59e0b)
    ===================================================================== */
 :root {
-  --bg-dark: #070a14;
-  --bg-card: rgba(14, 20, 38, 0.75);
-  --bg-card-hover: rgba(20, 28, 52, 0.85);
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-highlight: rgba(255, 255, 255, 0.14);
+  --bg-dark: #070b14;
+  --bg-card: rgba(14, 21, 38, 0.86);
+  --bg-card-hover: rgba(19, 29, 52, 0.92);
+  --border-subtle: rgba(148, 163, 184, 0.14);
+  --border-highlight: rgba(245, 158, 11, 0.3);
 
+  --role-accent: #f59e0b;
   --gold-core: #f59e0b;
   --gold-neon: #fbbf24;
   --gold-glow: rgba(245, 158, 11, 0.5);
-  --gold-bg: rgba(245, 158, 11, 0.12);
+  --gold-bg: rgba(245, 158, 11, 0.14);
 
   --red-core: #ef4444;
   --red-neon: #ff3b3b;
   --red-glow: rgba(239, 68, 68, 0.6);
-  --red-bg: rgba(239, 68, 68, 0.14);
+  --red-bg: rgba(239, 68, 68, 0.15);
 
   --emerald-core: #10b981;
   --emerald-neon: #34d399;
   --emerald-glow: rgba(16, 185, 129, 0.55);
   --emerald-bg: rgba(16, 185, 129, 0.15);
 
-  --blue-core: #3b82f6;
+  --blue-core: #2563eb;
   --blue-neon: #60a5fa;
-  --blue-glow: rgba(59, 130, 246, 0.45);
-  --blue-bg: rgba(59, 130, 246, 0.14);
+  --blue-glow: rgba(37, 99, 235, 0.45);
+  --blue-bg: rgba(37, 99, 235, 0.16);
 
   --text-pure: #ffffff;
-  --text-bright: #f8fafc;
+  --text-bright: #f1f5f9;
   --text-muted: #94a3b8;
   --text-dim: #64748b;
 
@@ -415,6 +417,7 @@ select.cyber-input-field option {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   padding: 14px 16px;
   background: var(--bg-card);
   backdrop-filter: blur(28px);
@@ -426,13 +429,16 @@ select.cyber-input-field option {
 .telemetry-left {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
 }
 
 .avatar-hud.gold {
-  width: 46px;
-  height: 46px;
-  border-radius: 16px;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 15px;
   background: linear-gradient(135deg, #1e293b, #0f172a);
   border: 1px solid var(--gold-neon);
   display: flex;
@@ -442,24 +448,36 @@ select.cyber-input-field option {
   box-shadow: 0 4px 15px rgba(0,0,0,0.5);
 }
 
+.resident-info {
+  min-width: 0;
+  flex: 1;
+}
+
 .resident-info h2 {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 800;
   color: var(--text-pure);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .switch-perumahan-wrap {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   font-size: 11px;
   color: var(--text-muted);
   margin-top: 3px;
+  flex-wrap: nowrap;
+  min-width: 0;
 }
 
 .select-wrapper-inline {
   position: relative;
   display: inline-flex;
+  min-width: 0;
+  max-width: 135px;
 }
 
 .select-inline-perumahan {
@@ -467,11 +485,14 @@ select.cyber-input-field option {
   border: 1px solid rgba(245, 158, 11, 0.3);
   border-radius: 10px;
   color: var(--gold-neon);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 800;
-  padding: 3px 8px;
+  padding: 3px 6px;
   outline: none;
   cursor: pointer;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .select-inline-perumahan option {
@@ -480,14 +501,19 @@ select.cyber-input-field option {
 }
 
 .role-tag.satpam {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
   background: rgba(245, 158, 11, 0.16);
   border: 1px solid var(--gold-core);
   color: #fde68a;
-  font-size: 11px;
+  font-size: 9.5px;
   font-weight: 800;
-  padding: 6px 12px;
-  border-radius: 20px;
-  letter-spacing: 0.03em;
+  padding: 5px 9px;
+  border-radius: 999px;
+  letter-spacing: 0.02em;
 }
 
 /* ==========================================================

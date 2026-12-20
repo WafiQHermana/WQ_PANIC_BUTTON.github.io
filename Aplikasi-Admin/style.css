@@ -417,6 +417,7 @@ select.cyber-input-field option {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   padding: 14px 16px;
   background: var(--bg-card);
   backdrop-filter: blur(28px);
@@ -428,13 +429,16 @@ select.cyber-input-field option {
 .telemetry-left {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
 }
 
 .avatar-hud.gold {
-  width: 46px;
-  height: 46px;
-  border-radius: 16px;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 15px;
   background: linear-gradient(135deg, #1e293b, #0f172a);
   border: 1px solid var(--gold-neon);
   display: flex;
@@ -444,24 +448,36 @@ select.cyber-input-field option {
   box-shadow: 0 4px 15px rgba(0,0,0,0.5);
 }
 
+.resident-info {
+  min-width: 0;
+  flex: 1;
+}
+
 .resident-info h2 {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 800;
   color: var(--text-pure);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .switch-perumahan-wrap {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   font-size: 11px;
   color: var(--text-muted);
   margin-top: 3px;
+  flex-wrap: nowrap;
+  min-width: 0;
 }
 
 .select-wrapper-inline {
   position: relative;
   display: inline-flex;
+  min-width: 0;
+  max-width: 135px;
 }
 
 .select-inline-perumahan {
@@ -469,11 +485,14 @@ select.cyber-input-field option {
   border: 1px solid rgba(245, 158, 11, 0.3);
   border-radius: 10px;
   color: var(--gold-neon);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 800;
-  padding: 3px 8px;
+  padding: 3px 6px;
   outline: none;
   cursor: pointer;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .select-inline-perumahan option {
@@ -482,14 +501,19 @@ select.cyber-input-field option {
 }
 
 .role-tag.satpam {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
   background: rgba(245, 158, 11, 0.16);
   border: 1px solid var(--gold-core);
   color: #fde68a;
-  font-size: 11px;
+  font-size: 9.5px;
   font-weight: 800;
-  padding: 6px 12px;
-  border-radius: 20px;
-  letter-spacing: 0.03em;
+  padding: 5px 9px;
+  border-radius: 999px;
+  letter-spacing: 0.02em;
 }
 
 /* ==========================================================

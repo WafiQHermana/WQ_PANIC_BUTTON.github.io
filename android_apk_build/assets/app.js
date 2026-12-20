@@ -51,9 +51,13 @@ async function ensureFirebase() {
   return fbInitPromise;
 }
 
-const DEFAULT_SERVER_URL = "http://192.168.20.195:12212";
+const DEFAULT_SERVER_URL = "http://192.168.30.10:12212";
 const urlServerParam = new URLSearchParams(location.search).get("server");
 if (urlServerParam) localStorage.setItem("apb_server_url", urlServerParam);
+const savedServerRaw = localStorage.getItem("apb_server_url") || "";
+if (savedServerRaw.includes("192.168.20.195") || savedServerRaw.includes("10.192.168.")) {
+  localStorage.setItem("apb_server_url", DEFAULT_SERVER_URL);
+}
 const isHttpOrigin = location.protocol === "http:" || location.protocol === "https:";
 let API_BASE = (urlServerParam || (isHttpOrigin ? location.origin : (localStorage.getItem("apb_server_url") || DEFAULT_SERVER_URL))).replace(/\/+$/, "");
 
@@ -69,12 +73,12 @@ function generateEventId(prefix = "APB") {
   if (globalThis.crypto && crypto.getRandomValues) crypto.getRandomValues(bytes);
   else for (let i = 0; i < 3; i++) bytes[i] = Math.floor(Math.random() * 256);
   const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("").toUpperCase();
-  return `${prefix}-${Date.now()}-${hex}`;
+  return `${Date.now()}-${prefix}-${hex}`;
 }
 
 const state = {
-  perumahanKey: localStorage.getItem("apb_perumahan_key") || "malang",
-  perumahanNama: localStorage.getItem("apb_perumahan_nama") || "Malang",
+  perumahanKey: localStorage.getItem("apb_perumahan_key") || "nung",
+  perumahanNama: localStorage.getItem("apb_perumahan_nama") || "Nung",
   residentName: localStorage.getItem("apb_resident_name") || "Budi Santoso",
   houseNumber: localStorage.getItem("apb_house_number") || "A-12",
   phoneNumber: localStorage.getItem("apb_phone_number") || "",

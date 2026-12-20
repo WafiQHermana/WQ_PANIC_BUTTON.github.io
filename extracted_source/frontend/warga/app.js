@@ -51,9 +51,13 @@ async function ensureFirebase() {
   return fbInitPromise;
 }
 
-const DEFAULT_SERVER_URL = "http://192.168.20.195:12212";
+const DEFAULT_SERVER_URL = "http://192.168.30.10:12212";
 const urlServerParam = new URLSearchParams(location.search).get("server");
 if (urlServerParam) localStorage.setItem("apb_server_url", urlServerParam);
+const savedServerRaw = localStorage.getItem("apb_server_url") || "";
+if (savedServerRaw.includes("192.168.20.195") || savedServerRaw.includes("10.192.168.") || savedServerRaw.includes("78.154.103.39")) {
+  localStorage.setItem("apb_server_url", DEFAULT_SERVER_URL);
+}
 const isHttpOrigin = location.protocol === "http:" || location.protocol === "https:";
 let API_BASE = (urlServerParam || (isHttpOrigin ? location.origin : (localStorage.getItem("apb_server_url") || DEFAULT_SERVER_URL))).replace(/\/+$/, "");
 
@@ -74,8 +78,8 @@ function generateEventId(prefix = "APB") {
 
 const state = {
   session: null,
-  perumahanKey: "malang",
-  perumahanNama: "Malang",
+  perumahanKey: "nung",
+  perumahanNama: "Nung",
   residentName: "Warga",
   houseNumber: "A-12",
   phoneNumber: "",
@@ -114,9 +118,13 @@ function applyIncomingServerSettings(cfg) {
   if (incomingMs > 0) state.settingsUpdatedAtMs = incomingMs;
   if (cfg.syncId) state.settingsSyncId = cfg.syncId;
 
-  // Auto-Discovery IP Server dari Firebase server_settings/config saat dibuka via APK!
-  if (!isHttpOrigin && cfg.httpUrl && !state.wsConnected && normalizeServerUrl(cfg.httpUrl) !== API_BASE) {
-    API_BASE = normalizeServerUrl(cfg.httpUrl);
+  // Auto-Discovery IP Server LOKAL (hanya gunakan IP LAN privat serverHost, JANGAN timpa ke IP publik/cloud!)
+  const lanHost = String(cfg.serverHost || "").trim();
+  const lanPort = Number(cfg.serverPort || 12212);
+  const isPrivateLan = /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(lanHost);
+  const candidateLanUrl = isPrivateLan ? `http://${lanHost}:${lanPort}` : "";
+  if (!isHttpOrigin && candidateLanUrl && !state.wsConnected && normalizeServerUrl(candidateLanUrl) !== API_BASE) {
+    API_BASE = normalizeServerUrl(candidateLanUrl);
     localStorage.setItem("apb_server_url", API_BASE);
     if ($("loginServerUrl")) $("loginServerUrl").value = API_BASE;
     connectWebSocket(true);
@@ -162,8 +170,9 @@ async function flushWargaOutbox() {
   saveWargaOutbox();
 }
 
-const isFbLineActive = () => state.lineMode === "dual" || state.lineMode === "firebase";
-const isWsLineActive = () => state.lineMode === "dual" || state.lineMode === "websocket";
+// Auto-Failover Cerdas: walau mode di-lock ke WEBSOCKET, bila HP tidak terhubung WS lokal -> otomatis pakai Firebase!
+const isFbLineActive = () => state.lineMode === "dual" || state.lineMode === "firebase" || !state.wsConnected;
+const isWsLineActive = () => state.lineMode === "dual" || state.lineMode === "websocket" || !state.fbConnected;
 
 let wsSock = null;
 let wsReconnectTimer = null;

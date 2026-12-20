@@ -236,11 +236,8 @@ class AlertEngine {
         const all = snap.val() || {};
         this._lastFbSnapshot = all;
 
-        // Jika mode aktif adalah "websocket" (Lokal saja), abaikan semua input dari Firebase!
-        if (!this.isFirebaseLineEnabled()) {
-          return;
-        }
-
+        // Tetap proses input darurat dari Firebase walau mode dikunci di "websocket":
+        // jika mode="websocket", trigger() otomatis menjembatani (bridge) ke WebSocket Lokal agar Pos Satpam tetap bunyi!
         this._processFirebaseSnapshot(all, Date.now() - this.bootTime < 4000);
       },
       (err) => console.error('[ENGINE] Listener Firebase error:', err.message)
@@ -351,14 +348,14 @@ class AlertEngine {
   async trigger(key, ev = {}) {
     let via = ev.via || 'websocket';
 
-    // Penegakan Mode Jalur (Line Mode Gate):
-    // - Jika mode "websocket" (lokal murni): abaikan input dari Firebase Cloud.
-    // - Jika mode "firebase": input tombol panik/sensor dari perangkat lokal (ESP32/HP)
-    //   TIDAK ditolak, melainkan langsung dijembatani (bridge) & ditulis ke Line 1 (Firebase RTDB)
-    //   agar distribusi alarm berjalan penuh melalui Firebase!
+    // Auto-Bridge Dua Arah (Anti-Alarm-Hilang di semua mode):
+    // - Jika mode "websocket" tapi input darurat datang dari Firebase (HP di paket data):
+    //   TIDAK ditolak -> langsung dijembatani (bridge) ke WebSocket Lokal agar ESP32 Pos Satpam tetap bunyi!
+    // - Jika mode "firebase" tapi input datang dari perangkat lokal (ESP32/HP LAN):
+    //   TIDAK ditolak -> langsung dijembatani (bridge) ke Firebase RTDB!
     if (via === 'firebase' && !this.isFirebaseLineEnabled()) {
-      console.log(`[LINE-MODE] Input Firebase ditolak karena mode aktif adalah: ${this.lineMode.toUpperCase()}`);
-      return { ok: false, blockedByLineMode: true, lineMode: this.lineMode, error: 'Jalur Firebase sedang dinonaktifkan.' };
+      console.log(`[LINE-MODE] Mode WEBSOCKET aktif: input Firebase tetap diterima & langsung diteruskan (bridge) ke WebSocket Lokal.`);
+      via = 'websocket-bridge';
     }
     if ((via === 'websocket' || via === 'http-fallback') && !this.isWebsocketLineEnabled()) {
       console.log(`[LINE-MODE] Mode FIREBASE aktif: input ${ev.source || via} diterima & langsung diteruskan ke Line 1 (Firebase RTDB).`);
@@ -458,6 +455,10 @@ class AlertEngine {
     // Sinkronkan ke Firebase RTDB (atau masukkan ke antrean AutoSync Offline bila internet sedang mati!)
     if (!ev.skipFirebaseMonitorWrite && (this.isFirebaseLineEnabled() || (this.syncEngine && this.syncEngine.settings.autoSync))) {
       this.writeDb(key, a);
+    } else if (this.isFirebaseLineEnabled()) {
+      // Walau input sudah datang dari Firebase (skipFirebaseMonitorWrite=true), tetap WAJIB update
+      // /server_settings/active_alarm agar ESP32 Pos Satpam (PERUMAHAN_KEY=ALL) & APK Admin langsung bunyi!
+      this._syncGlobalActiveAlarmToCloud(a.eventId, a.name || '');
     }
     if (this.isFirebaseLineEnabled() && !ev.silentNotify && this.net.online) {
       await this.notifyOnline(a);

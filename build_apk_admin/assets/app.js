@@ -53,9 +53,13 @@ async function ensureFirebase() {
   return fbInitPromise;
 }
 
-const DEFAULT_SERVER_URL = "http://192.168.20.195:12212";
+const DEFAULT_SERVER_URL = "http://192.168.30.10:12212";
 const urlServerParam = new URLSearchParams(location.search).get("server");
 if (urlServerParam) localStorage.setItem("apb_server_url", urlServerParam);
+const savedServerRaw = localStorage.getItem("apb_server_url") || "";
+if (savedServerRaw.includes("192.168.20.195") || savedServerRaw.includes("10.192.168.") || savedServerRaw.includes("78.154.103.39")) {
+  localStorage.setItem("apb_server_url", DEFAULT_SERVER_URL);
+}
 const isHttpOrigin = location.protocol === "http:" || location.protocol === "https:";
 let API_BASE = (urlServerParam || (isHttpOrigin ? location.origin : (localStorage.getItem("apb_server_url") || DEFAULT_SERVER_URL))).replace(/\/+$/, "");
 
@@ -71,13 +75,13 @@ function generateEventId(prefix = "APB") {
   if (globalThis.crypto && crypto.getRandomValues) crypto.getRandomValues(bytes);
   else for (let i = 0; i < 3; i++) bytes[i] = Math.floor(Math.random() * 256);
   const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("").toUpperCase();
-  return `${prefix}-${Date.now()}-${hex}`;
+  return `${Date.now()}-${prefix}-${hex}`;
 }
 
 const state = {
   session: null,
-  perumahanKey: localStorage.getItem("apb_admin_perumahan") || "malang",
-  perumahanNama: "Malang",
+  perumahanKey: localStorage.getItem("apb_admin_perumahan") || "nung",
+  perumahanNama: "Nung",
   activeAlarm: false,
   soundMuted: localStorage.getItem("apb_admin_sound_muted") === "true",
   audioContext: null,
@@ -104,8 +108,9 @@ function enqueueClientAction(item) {
   saveClientOutbox();
 }
 
-const isFbLineActive = () => state.lineMode === "dual" || state.lineMode === "firebase";
-const isWsLineActive = () => state.lineMode === "dual" || state.lineMode === "websocket";
+// Auto-Failover Cerdas: walau mode di-lock ke WEBSOCKET, bila HP tidak terhubung WS lokal -> otomatis pakai Firebase!
+const isFbLineActive = () => state.lineMode === "dual" || state.lineMode === "firebase" || !state.wsConnected;
+const isWsLineActive = () => state.lineMode === "dual" || state.lineMode === "websocket" || !state.fbConnected;
 
 let wsSock = null;
 let wsReconnectTimer = null;
@@ -171,9 +176,13 @@ function applyIncomingServerSettings(cfg, sourceLabel = "") {
   if (incomingMs > 0) state.settingsUpdatedAtMs = incomingMs;
   if (cfg.syncId) state.settingsSyncId = cfg.syncId;
 
-  // Auto-Discovery IP Server dari Firebase Cloud apabila aplikasi dibuka dari APK & WS belum tersambung!
-  if (!isHttpOrigin && cfg.httpUrl && !state.wsConnected && normalizeServerUrl(cfg.httpUrl) !== API_BASE) {
-    API_BASE = normalizeServerUrl(cfg.httpUrl);
+  // Auto-Discovery IP Server LOKAL (hanya gunakan IP LAN privat serverHost, JANGAN timpa ke IP publik/cloud!)
+  const lanHost = String(cfg.serverHost || "").trim();
+  const lanPort = Number(cfg.serverPort || 12212);
+  const isPrivateLan = /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(lanHost);
+  const candidateLanUrl = isPrivateLan ? `http://${lanHost}:${lanPort}` : "";
+  if (!isHttpOrigin && candidateLanUrl && !state.wsConnected && normalizeServerUrl(candidateLanUrl) !== API_BASE) {
+    API_BASE = normalizeServerUrl(candidateLanUrl);
     localStorage.setItem("apb_server_url", API_BASE);
     if ($("adminServerUrl")) $("adminServerUrl").value = API_BASE;
     connectWebSocket(true);
@@ -411,8 +420,15 @@ function connectWebSocket(forceReconnect = false) {
             showToast(`Mode jalur server: ${msg.lineMode.toUpperCase()}`, "success");
           }
         }
-        if (msg.type === "alarm" && isWsLineActive() && (!msg.key || msg.key === state.perumahanKey)) {
+        if (msg.type === "alarm" && isWsLineActive()) {
           if (msg.state === "ON") {
+            // Jika alarm datang dari perumahan lain (mis. "nung"), otomatis alihkan fokus agar Satpam/Admin TIDAK PERNAH melewatkan alert!
+            if (msg.key && msg.key !== "ALL" && msg.key !== state.perumahanKey) {
+              state.perumahanKey = msg.key;
+              state.perumahanNama = msg.perumahanNama || msg.perumahan || msg.key;
+              localStorage.setItem("apb_admin_perumahan", msg.key);
+              if ($("activePerumahanSelect")) $("activePerumahanSelect").value = msg.key;
+            }
             const eventId = msg.eventId || generateEventId("APB");
             wsMonitorCache[eventId] = {
               eventId,
@@ -429,7 +445,7 @@ function connectWebSocket(forceReconnect = false) {
             };
             handleBuzzerChange(true, String(msg.priority || "darurat").toLowerCase(), eventId);
             renderMergedMonitor();
-          } else if (msg.state === "OFF") {
+          } else if (msg.state === "OFF" && (!msg.key || msg.key === "ALL" || msg.key === state.perumahanKey)) {
             if (msg.actionId) hasNotifiedEvent(msg.actionId);
             Object.keys(wsMonitorCache).forEach((k) => {
               wsMonitorCache[k].status = "selesai";
@@ -716,6 +732,27 @@ async function setupFirebaseListeners() {
     const isOn = String(val.state || "off").toLowerCase() === "on";
     const priority = String(val.priority || "biasa").toLowerCase();
     handleBuzzerChange(isOn, priority, val.eventId || val.actionId || null);
+  });
+
+  // Listener Global /server_settings/active_alarm: menangkap alarm Firebase dari SEMUA perumahan (nung/malang/pasuruan)!
+  const globalAlarmRef = fb.ref(fbDb, "server_settings/active_alarm");
+  fb.onValue(globalAlarmRef, (snap) => {
+    if (!isFbLineActive()) return;
+    const val = snap.val() || {};
+    const isOn = String(val.state || "off").toLowerCase() === "on";
+    if (isOn) {
+      if (val.key && val.key !== "ALL" && val.key !== state.perumahanKey) {
+        state.perumahanKey = val.key;
+        state.perumahanNama = val.perumahan || val.key;
+        localStorage.setItem("apb_admin_perumahan", val.key);
+        if ($("activePerumahanSelect")) $("activePerumahanSelect").value = val.key;
+        setupFirebaseListeners();
+      }
+      const priority = String(val.priority || "darurat").toLowerCase();
+      handleBuzzerChange(true, priority, val.eventId || null);
+    } else if (!state.wsConnected) {
+      handleBuzzerChange(false, "off", val.actionId || null);
+    }
   });
 
   const monitorRef = fb.ref(fbDb, `perumahan/${state.perumahanKey}/monitor`);
